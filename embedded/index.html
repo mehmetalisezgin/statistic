@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Statistics Dashboard (Embedded)</title>
+    <!-- Use the same styling as the Flask version -->
+    <link rel="stylesheet" href="../static/css/style.css">
+    <!-- Bootstrap for layout and tables -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" integrity="sha384-G4A8sqs9hBMZwiZ//0VJtWhItD4Idqczfx8WT0nJk3u+lFwcB4p0p0+Pw6YJ5dYv" crossorigin="anonymous">
+    <!-- Plotly JS from local package (offline) -->
+    <script src="../static/plotly.min.js"></script>
+</head>
+<body class="bg-black text-light">
+<div class="container py-4">
+    <h1 class="text-center mb-4" style="color:#f16b22;">Statistics Dashboard</h1>
+    <div class="card mb-4" style="background-color:#111; border-color:#f16b22;">
+        <div class="card-body">
+            <div class="row g-3 align-items-end">
+                <div class="col-md-4">
+                    <label for="chartType" class="form-label">Select Chart Type</label>
+                    <select id="chartType" class="form-select" style="background-color:#111; color:#fff; border-color:#444;">
+                        <option value="" selected disabled>Choose...</option>
+                        <option value="bar">Bar Chart</option>
+                        <option value="pie">Pie Chart</option>
+                        <option value="dot">Dot Plot</option>
+                        <option value="hist">Histogram</option>
+                        <option value="box">Boxplot</option>
+                    </select>
+                </div>
+                <div class="col-md-5" id="dataInputContainer" style="display:none;">
+                    <label for="dataInput" class="form-label">Enter Data (comma-separated)</label>
+                    <input type="text" id="dataInput" class="form-control" placeholder="e.g. 1, 2, 3.5, 4" style="background-color:#111; color:#fff; border-color:#444;">
+                    <div class="form-text" style="color:#888;">Numbers separated by commas</div>
+                    <div id="error-message" class="small text-danger"></div>
+                </div>
+                <div class="col-md-3 d-grid">
+                    <button id="runButton" class="btn" style="background-color:#f16b22; color:#fff;" disabled>Run</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div id="chart-container" class="mb-4"></div>
+    <div id="stats-container"></div>
+</div>
+
+<!-- Bootstrap JS (optional) -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-VA6iH4GhWMStERXQyI1IFPQrGpBXILFquXkq5qBq3jLxIRR8YVOFp4UNcwrq7Hfl" crossorigin="anonymous"></script>
+<script>
+// Embedded dashboard logic without server-side processing
+document.addEventListener('DOMContentLoaded', () => {
+    const chartSelect = document.getElementById('chartType');
+    const dataInputContainer = document.getElementById('dataInputContainer');
+    const dataInput = document.getElementById('dataInput');
+    const runButton = document.getElementById('runButton');
+    const errorMessage = document.getElementById('error-message');
+    const chartContainer = document.getElementById('chart-container');
+    const statsContainer = document.getElementById('stats-container');
+
+    chartSelect.addEventListener('change', () => {
+        if (chartSelect.value) {
+            dataInputContainer.style.display = 'block';
+        } else {
+            dataInputContainer.style.display = 'none';
+            runButton.disabled = true;
+        }
+        validateData();
+    });
+
+    dataInput.addEventListener('input', validateData);
+
+    function validateData() {
+        const val = dataInput.value.trim();
+        if (!val) {
+            runButton.disabled = true;
+            errorMessage.textContent = '';
+            return;
+        }
+        const parts = val.split(',').map(p => p.trim()).filter(p => p !== '');
+        if (parts.length === 0) {
+            runButton.disabled = true;
+            errorMessage.textContent = 'Please enter one or more numeric values.';
+            return;
+        }
+        const invalid = parts.some(p => isNaN(Number(p)));
+        if (invalid) {
+            runButton.disabled = true;
+            errorMessage.textContent = 'Please enter valid numbers separated by commas.';
+        } else {
+            runButton.disabled = false;
+            errorMessage.textContent = '';
+        }
+    }
+
+    runButton.addEventListener('click', () => {
+        runButton.disabled = true;
+        chartContainer.innerHTML = '';
+        statsContainer.innerHTML = '';
+        const values = dataInput.value.split(',').map(p => p.trim()).filter(p => p !== '').map(p => Number(p));
+        drawChartAndStats(values, chartSelect.value);
+        runButton.disabled = false;
+    });
+
+    function drawChartAndStats(values, chartType) {
+        // Compute statistics
+        const stats = computeStatistics(values);
+        // Build stats table
+        const modeDisplay = stats.mode.length ? stats.mode.map(v => v.toFixed(4)).join(', ') : '-';
+        let rows = '';
+        for (const key of ['count','mean','median','mode','std','min','max','range','q1','q3']) {
+            const label = (key === 'q1' || key === 'q3') ? key.toUpperCase() : key.charAt(0).toUpperCase() + key.slice(1);
+            const val = key === 'mode' ? modeDisplay : stats[key];
+            rows += `<tr><td>${label}</td><td>${val}</td></tr>`;
+        }
+        const tableHtml = `<table class='table table-dark table-bordered table-striped'><thead><tr><th>Statistic</th><th>Value</th></tr></thead><tbody>${rows}</tbody></table>`;
+        statsContainer.innerHTML = tableHtml;
+
+        // Generate chart using Plotly
+        const labels = values.map((_, i) => String(i + 1));
+        const colour = '#f16b22';
+        let data;
+        if (chartType === 'bar') {
+            data = [{type:'bar', x: labels, y: values, marker:{color:colour}}];
+        } else if (chartType === 'pie') {
+            data = [{type:'pie', labels: labels, values: values, marker:{colors: values.map(() => colour)}}];
+        } else if (chartType === 'dot') {
+            data = [{type:'scatter', mode:'markers', x: labels, y: values, marker:{color:colour, size:10}}];
+        } else if (chartType === 'hist') {
+            data = [{type:'histogram', x: values, marker:{color:colour}}];
+        } else if (chartType === 'box') {
+            data = [{type:'box', y: values, marker:{color:colour}, line:{color:colour}, boxmean:'sd'}];
+        } else {
+            errorMessage.textContent = 'Unsupported chart type.';
+            return;
+        }
+        const layout = {
+            paper_bgcolor: 'black',
+            plot_bgcolor: 'black',
+            font: {color: 'white'},
+            margin: {l:40, r:40, t:40, b:40}
+        };
+        Plotly.newPlot(chartContainer, data, layout, {responsive: true});
+    }
+
+    function computeStatistics(arr) {
+        const n = arr.length;
+        const sorted = [...arr].sort((a, b) => a - b);
+        const sum = arr.reduce((a, b) => a + b, 0);
+        const mean = (sum / n).toFixed(4);
+        // Median
+        let median;
+        if (n % 2 === 0) {
+            median = ((sorted[n/2 - 1] + sorted[n/2]) / 2).toFixed(4);
+        } else {
+            median = sorted[(n - 1)/2].toFixed(4);
+        }
+        // Mode(s)
+        const freq = {};
+        sorted.forEach(v => {
+            freq[v] = (freq[v] || 0) + 1;
+        });
+        let maxCount = 0;
+        let modes = [];
+        for (const [val, count] of Object.entries(freq)) {
+            if (count > maxCount) {
+                modes = [Number(val)];
+                maxCount = count;
+            } else if (count === maxCount) {
+                modes.push(Number(val));
+            }
+        }
+        // If every value appears once, treat as no mode
+        if (modes.length === Object.keys(freq).length) {
+            modes = [];
+        }
+        // Standard deviation (sample)
+        const variance = arr.reduce((acc, v) => acc + Math.pow(v - sum/n, 2), 0) / (n - 1);
+        const std = Math.sqrt(variance).toFixed(4);
+        const min = Math.min(...arr).toFixed(4);
+        const max = Math.max(...arr).toFixed(4);
+        const range = (max - min).toFixed(4);
+        const q1Index = (n - 1) * 0.25;
+        const q3Index = (n - 1) * 0.75;
+        const q1 = interpolateQuantile(sorted, q1Index).toFixed(4);
+        const q3 = interpolateQuantile(sorted, q3Index).toFixed(4);
+        return {count: n, mean: mean, median: median, mode: modes, std: std, min: min, max: max, range: range, q1: q1, q3: q3};
+    }
+
+    function interpolateQuantile(sortedArr, index) {
+        const lower = Math.floor(index);
+        const upper = Math.ceil(index);
+        if (lower === upper) return sortedArr[lower];
+        return sortedArr[lower] + (sortedArr[upper] - sortedArr[lower]) * (index - lower);
+    }
+});
+</script>
+</body>
+</html>

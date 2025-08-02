@@ -1,0 +1,62 @@
+/* Global styling for the dark orange theme */
+body {
+    background-color: #000;
+    color: #fff;
+    min-height: 100vh;
+}
+
+h1 {
+    font-size: 2.5rem;
+    font-weight: 600;
+}
+
+/* Buttons with orange accent */
+.btn {
+    border: none;
+    transition: background-color 0.3s ease;
+}
+
+.btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.btn:hover:not(:disabled) {
+    filter: brightness(0.9);
+}
+
+.table {
+    margin-top: 1rem;
+}
+
+.card {
+    border-width: 1px;
+}
+
+/* Form controls styling */
+.form-control, .form-select {
+    background-color: #111;
+    color: #fff;
+    border-color: #444;
+}
+
+.form-control:focus, .form-select:focus {
+    background-color: #111;
+    color: #fff;
+    border-color: #f16b22;
+    box-shadow: 0 0 0 0.2rem rgba(241, 107, 34, 0.25);
+}
+
+/* Table styling overrides */
+.table-dark {
+    --bs-table-bg: #111;
+    --bs-table-color: #fff;
+    --bs-table-striped-bg: #222;
+    --bs-table-striped-color: #fff;
+    --bs-table-border-color: #333;
+}
+
+/* Card border color override */
+.card {
+    border-color: #f16b22;
+}
